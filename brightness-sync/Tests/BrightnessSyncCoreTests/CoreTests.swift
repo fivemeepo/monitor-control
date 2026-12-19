@@ -85,3 +85,18 @@ import Testing
         #expect(Config.load(from: URL(fileURLWithPath: "/nonexistent/config.json")) == Config())
     }
 }
+
+@Suite struct LuminanceParseTests {
+    @Test func acceptsInRange() {
+        #expect(parseLuminance("35\n") == 35)
+        #expect(parseLuminance("0") == 0)
+        #expect(parseLuminance("100") == 100)
+    }
+
+    @Test func rejectsBogusReplies() {
+        #expect(parseLuminance("110\n") == nil)
+        #expect(parseLuminance("-1") == nil)
+        #expect(parseLuminance("") == nil)
+        #expect(parseLuminance("The specified display does not exist.") == nil)
+    }
+}
