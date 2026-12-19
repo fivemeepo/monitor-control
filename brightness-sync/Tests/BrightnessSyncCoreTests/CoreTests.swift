@@ -1,0 +1,87 @@
+import Foundation
+import Testing
+@testable import BrightnessSyncCore
+
+@Suite struct CurveTests {
+    let curve = CalibrationCurve(points: Config.defaultPoints)
+
+    @Test func hitsDefaultPoints() {
+        #expect(curve.external(for: 0.0) == 10)
+        #expect(curve.external(for: 0.45) == 35)
+        #expect(curve.external(for: 0.80) == 95)
+        #expect(curve.external(for: 1.0) == 100)
+    }
+
+    @Test func interpolatesAndRounds() {
+        #expect(curve.external(for: 0.225) == 23)
+    }
+
+    @Test func clampsOutOfRange() {
+        #expect(curve.external(for: -1) == 10)
+        #expect(curve.external(for: 2) == 100)
+    }
+
+    @Test func unsortedPointsSameResult() {
+        let shuffled = CalibrationCurve(points: Config.defaultPoints.reversed())
+        for b in stride(from: 0.0, through: 1.0, by: 0.05) {
+            #expect(shuffled.external(for: b) == curve.external(for: b))
+        }
+    }
+}
+
+@Suite struct RampTests {
+    @Test func stepsUp() { #expect(nextRampValue(current: 35, target: 95, deadband: 2, maxStep: 4) == 39) }
+    @Test func stepsDown() { #expect(nextRampValue(current: 95, target: 35, deadband: 2, maxStep: 4) == 91) }
+    @Test func insideDeadband() { #expect(nextRampValue(current: 35, target: 36, deadband: 2, maxStep: 4) == nil) }
+    @Test func smallJumpLandsOnTarget() { #expect(nextRampValue(current: 35, target: 38, deadband: 2, maxStep: 4) == 38) }
+}
+
+@Suite struct PauseTests {
+    var cal: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        return c
+    }
+
+    func date(_ d: Int, _ h: Int) -> Date {
+        cal.date(from: DateComponents(year: 2026, month: 12, day: d, hour: h))!
+    }
+
+    @Test func lateEveningGoesToNextMorning() {
+        #expect(nextMorning(after: date(19, 23), calendar: cal) == date(20, 6))
+    }
+
+    @Test func earlyMorningGoesToSameDay() {
+        #expect(nextMorning(after: date(19, 5), calendar: cal) == date(19, 6))
+    }
+
+    @Test func pauseFileRoundTripsAndRejectsGarbage() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("pause-\(UUID().uuidString)")
+        defer { PauseFile.clear(url) }
+        let when = Date(timeIntervalSince1970: 1_800_000_000)
+        try PauseFile.write(when, to: url)
+        #expect(PauseFile.read(url) == when)
+        try "garbage".write(to: url, atomically: true, encoding: .utf8)
+        #expect(PauseFile.read(url) == nil)
+        PauseFile.clear(url)
+        #expect(PauseFile.read(url) == nil)
+    }
+}
+
+@Suite struct ConfigTests {
+    @Test func emptyJSONGivesDefaults() throws {
+        let c = try JSONDecoder().decode(Config.self, from: Data("{}".utf8))
+        #expect(c == Config())
+    }
+
+    @Test func partialJSONKeepsOtherDefaults() throws {
+        let c = try JSONDecoder().decode(Config.self, from: Data(#"{"deadband":5}"#.utf8))
+        var expected = Config()
+        expected.deadband = 5
+        #expect(c == expected)
+    }
+
+    @Test func missingFileGivesDefaults() {
+        #expect(Config.load(from: URL(fileURLWithPath: "/nonexistent/config.json")) == Config())
+    }
+}
