@@ -9,11 +9,13 @@ The external monitor normally follows the MacBook's built-in display automatical
 
 The presets below are **manual overrides**: they pause automatic following (until 06:00 the next morning) and then set a fixed brightness.
 
-| Mode | What happens |
-|------|--------------|
-| Auto | Resume following the built-in display |
-| Daytime | Pause auto, set 95 |
-| Night | Pause auto, set 35 |
+| Mode | Argument | What happens |
+|------|----------|--------------|
+| Auto | `auto` | Resume following the built-in display |
+| Daytime | `day` / `daytime` | Pause auto, set 95 |
+| Night | `night` | Pause auto, set 35 |
+
+Invoked as `/display-mode <argument>` (e.g. `/display-mode auto`), run the matching mode below. With no argument, run `brightness-sync status` and report the current mode.
 
 ## How to apply
 
