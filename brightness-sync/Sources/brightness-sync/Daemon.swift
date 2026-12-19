@@ -71,7 +71,7 @@ final class Daemon {
     /// One iteration; returns seconds until the next one.
     private func step() -> Double {
         if PauseFile.isPaused(Config.pauseURL) {
-            if !wasPaused { log("paused until \(PauseFile.read(Config.pauseURL).map { "\($0)" } ?? "?")") }
+            if !wasPaused { log("paused until \(PauseFile.read(Config.pauseURL).map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "?")") }
             wasPaused = true
             needsResync = true
             return config.pollInterval
