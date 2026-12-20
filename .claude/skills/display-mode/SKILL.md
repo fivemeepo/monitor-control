@@ -19,7 +19,7 @@ Invoked as `/display-mode <argument>` (e.g. `/display-mode auto`), run the match
 
 ## How to apply
 
-Run the matching command exactly. The display UUID is pinned so the command targets the right monitor even if display order changes.
+Run the matching command exactly. The presets look up the monitor's UUID by name each time, because macOS assigns the external display a new UUID now and then (after reconnects or OS updates), so a pinned UUID goes stale.
 
 **Auto mode:**
 ```bash
@@ -28,15 +28,15 @@ brightness-sync resume
 
 **Daytime mode:**
 ```bash
-brightness-sync pause && m1ddc display "8C24C5CE-90F0-4B41-B53B-1E6EB1E7F09F" set luminance 95
+brightness-sync pause && UUID=$(m1ddc display list | grep "DELL S2722QC" | sed -E 's/.*\(([^)]*)\)$/\1/') && m1ddc display "$UUID" set luminance 95
 ```
 
 **Night mode:**
 ```bash
-brightness-sync pause && m1ddc display "8C24C5CE-90F0-4B41-B53B-1E6EB1E7F09F" set luminance 35
+brightness-sync pause && UUID=$(m1ddc display list | grep "DELL S2722QC" | sed -E 's/.*\(([^)]*)\)$/\1/') && m1ddc display "$UUID" set luminance 35
 ```
 
-> The UUID above is this machine's Dell S2722QC. If you move to a different Mac/monitor, replace it — see **First-time setup** below.
+> `DELL S2722QC` is this machine's monitor. If you move to a different monitor, replace the name — see **First-time setup** below.
 
 After running, briefly confirm to the user (e.g. "External display set to 35 — night mode; auto-follow paused until 6:00 tomorrow."). For daytime / night, no need to read back the value; the monitor sometimes returns a stale or bogus luminance (e.g. 110) right after a write.
 
@@ -52,11 +52,11 @@ DDC targets a monitor by a **display UUID that is unique to each Mac + monitor p
 m1ddc display list
 ```
 
-Pick the entry that is **not** the built-in panel, copy its UUID, and replace the UUID in the commands above and in `~/.config/brightness-sync/config.json`.
+Pick the entry that is **not** the built-in panel (the built-in often shows as `(null)`). Put its name in place of `DELL S2722QC` in the commands above, and its UUID in `displayUUID` of `~/.config/brightness-sync/config.json`.
 
 ## If `m1ddc` says "display not found"
 
-The monitor was replaced, its EDID changed, or you're on a different machine. Re-run `m1ddc display list`, pick the external display, and update the UUID in this file and in the config.
+The monitor is not connected, was replaced, or macOS gave it a new UUID. Re-run `m1ddc display list`: update the monitor name in this file if it changed, and the UUID in the config (then restart the daemon).
 
 ## Dependencies
 
