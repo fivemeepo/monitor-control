@@ -18,7 +18,7 @@ install -m 755 .build/release/brightness-sync "$BIN"
 if [[ ! -f "$CONFIG_DIR/config.json" ]]; then
   cat > "$CONFIG_DIR/config.json" <<JSON
 {
-  "displayUUID": "8C24C5CE-90F0-4B41-B53B-1E6EB1E7F09F",
+  "displayNames": ["DELL"],
   "m1ddcPath": "$(command -v m1ddc)",
   "points": [
     { "builtin": 0.00, "external": 10 },
@@ -33,7 +33,7 @@ if [[ ! -f "$CONFIG_DIR/config.json" ]]; then
 }
 JSON
   echo "wrote default config: $CONFIG_DIR/config.json"
-  echo "  (set displayUUID to your monitor's UUID from: m1ddc display list)"
+  echo "  (displayNames: monitor names from 'm1ddc display list'; \"DELL\" matches any Dell)"
 fi
 
 cat > "$PLIST" <<PLIST

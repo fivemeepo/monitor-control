@@ -8,7 +8,11 @@ public struct Config: Codable, Equatable, Sendable {
         .init(builtin: 1.00, external: 100),
     ]
 
-    public var displayUUID = "8C24C5CE-90F0-4B41-B53B-1E6EB1E7F09F"
+    /// Names of the external monitors to drive, matched case-insensitively as substrings of
+    /// the names in `m1ddc display list`. Whichever one is connected is used; if several are,
+    /// the first name in this list wins. macOS changes display UUIDs now and then, so names
+    /// are used instead.
+    public var displayNames = ["DELL"]
     public var m1ddcPath = "/opt/homebrew/bin/m1ddc"
     public var points = Config.defaultPoints
     /// Seconds between reads of the built-in display while idle.
@@ -25,7 +29,8 @@ public struct Config: Codable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = Config()
-        displayUUID = try c.decodeIfPresent(String.self, forKey: .displayUUID) ?? d.displayUUID
+        displayNames = try c.decodeIfPresent([String].self, forKey: .displayNames) ?? d.displayNames
+        if displayNames.allSatisfy(\.isEmpty) { displayNames = d.displayNames }
         m1ddcPath = try c.decodeIfPresent(String.self, forKey: .m1ddcPath) ?? d.m1ddcPath
         points = try c.decodeIfPresent([CalibrationPoint].self, forKey: .points) ?? d.points
         if points.isEmpty { points = d.points }
