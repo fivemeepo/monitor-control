@@ -10,7 +10,8 @@ final class Daemon {
 
     private let config: Config
     private let curve: CalibrationCurve
-    private let ddc: DDC
+    /// The connected external display; looked up again on every resync.
+    private var ddc: DDC?
     private var timer: DispatchSourceTimer?
 
     /// Last luminance known to be on the external display; nil = unknown.
@@ -23,12 +24,11 @@ final class Daemon {
     init(config: Config) {
         self.config = config
         self.curve = CalibrationCurve(points: config.points)
-        self.ddc = DDC(path: config.m1ddcPath, uuid: config.displayUUID)
     }
 
     func start() {
         Daemon.shared = self
-        log("start: display \(config.displayUUID), poll \(config.pollInterval)s, points \(config.points.map { "(\($0.builtin),\($0.external))" }.joined(separator: " "))")
+        log("start: displays \(config.displayNames), poll \(config.pollInterval)s, points \(config.points.map { "(\($0.builtin),\($0.external))" }.joined(separator: " "))")
         if !BuiltinDisplay.isAPIAvailable { log("warning: DisplayServices unavailable; nothing will be synced") }
 
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -84,7 +84,18 @@ final class Daemon {
         }
         let target = curve.external(for: builtin)
 
-        if needsResync || current == nil {
+        if needsResync || current == nil || ddc == nil {
+            let found = DDC.find(path: config.m1ddcPath, names: config.displayNames)
+            if let found, found.display != ddc?.display {
+                log("external display: \(found.display.name) (\(found.display.uuid))")
+            }
+            ddc = found
+            guard let ddc = found else {
+                problem("no external display matching \(config.displayNames) connected")
+                current = nil
+                needsResync = true
+                return config.pollInterval
+            }
             current = ddc.get()
             needsResync = false
             guard current != nil else {
@@ -94,19 +105,19 @@ final class Daemon {
                     problem(nil)
                     log(String(format: "set %d (builtin %.3f, external unreadable)", target, builtin))
                 } else {
-                    problem("external display \(config.displayUUID) unreachable")
+                    problem("external display \(ddc.display.name) unreachable")
                     needsResync = true
                 }
                 return config.pollInterval
             }
         }
 
-        guard let cur = current,
+        guard let ddc, let cur = current,
               let value = nextRampValue(current: cur, target: target, deadband: config.deadband, maxStep: config.maxStep)
         else { return config.pollInterval }
 
         guard ddc.set(value) else {
-            problem("external display \(config.displayUUID) unreachable")
+            problem("external display \(ddc.display.name) unreachable")
             needsResync = true
             return config.pollInterval
         }

@@ -19,7 +19,7 @@ Invoked as `/display-mode <argument>` (e.g. `/display-mode auto`), run the match
 
 ## How to apply
 
-Run the matching command exactly. The display UUID is pinned so the command targets the right monitor even if display order changes.
+Run the matching command exactly. `brightness-sync set` drives whichever external monitor is connected that matches `displayNames` in `~/.config/brightness-sync/config.json` (default `"DELL"`, so either of the two Dells). It looks the monitor up by name each time, because macOS changes display UUIDs now and then.
 
 **Auto mode:**
 ```bash
@@ -28,35 +28,37 @@ brightness-sync resume
 
 **Daytime mode:**
 ```bash
-brightness-sync pause && m1ddc display "8C24C5CE-90F0-4B41-B53B-1E6EB1E7F09F" set luminance 95
+brightness-sync pause && brightness-sync set 95
 ```
 
 **Night mode:**
 ```bash
-brightness-sync pause && m1ddc display "8C24C5CE-90F0-4B41-B53B-1E6EB1E7F09F" set luminance 35
+brightness-sync pause && brightness-sync set 35
 ```
-
-> The UUID above is this machine's Dell S2722QC. If you move to a different Mac/monitor, replace it — see **First-time setup** below.
 
 After running, briefly confirm to the user (e.g. "External display set to 35 — night mode; auto-follow paused until 6:00 tomorrow."). For daytime / night, no need to read back the value; the monitor sometimes returns a stale or bogus luminance (e.g. 110) right after a write.
 
 To check what's going on, run `brightness-sync status`.
 
-If `brightness-sync` is not found, the daemon isn't installed: run `brightness-sync/install.sh` from this repo (or, for a one-off, fall back to the plain `m1ddc ... set luminance N` command).
+If `brightness-sync` is not found, the daemon isn't installed: run `brightness-sync/install.sh` from this repo (or, for a one-off, find the monitor's UUID with `m1ddc display list` and run `m1ddc display <UUID> set luminance N`).
 
 ## First-time setup (per machine)
 
-DDC targets a monitor by a **display UUID that is unique to each Mac + monitor pairing**. On a new machine, list the displays:
+The monitors are matched by name, from `displayNames` in `~/.config/brightness-sync/config.json`. The default `["DELL"]` matches any Dell monitor. To use other monitors, list them:
 
 ```bash
 m1ddc display list
 ```
 
-Pick the entry that is **not** the built-in panel, copy its UUID, and replace the UUID in the commands above and in `~/.config/brightness-sync/config.json`.
+and put a part of each external monitor's name in `displayNames` (the built-in panel often shows as `(null)`). If several are connected at once, the first name in the list wins. Restart the daemon after changing the config:
 
-## If `m1ddc` says "display not found"
+```bash
+launchctl kickstart -k gui/$(id -u)/com.fivemeepo.brightness-sync
+```
 
-The monitor was replaced, its EDID changed, or you're on a different machine. Re-run `m1ddc display list`, pick the external display, and update the UUID in this file and in the config.
+## If no external display is found
+
+`brightness-sync status` says which monitor it found. If none, the monitor is not connected, doesn't support DDC/CI, or its name doesn't match `displayNames`: compare with `m1ddc display list`.
 
 ## Dependencies
 

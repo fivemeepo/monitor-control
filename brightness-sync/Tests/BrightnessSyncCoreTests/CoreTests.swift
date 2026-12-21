@@ -100,3 +100,43 @@ import Testing
         #expect(parseLuminance("The specified display does not exist.") == nil)
     }
 }
+
+@Suite struct DisplayMatchTests {
+    let list = """
+    [1] (null) (37D8832A-2D66-02CA-B9F7-8F30A301B230)
+    [2] DELL S2722QC (99ABE5C7-9967-4902-9D29-0527964027F3)
+    """
+
+    @Test func parsesDisplayList() {
+        #expect(parseDisplayList(list) == [
+            DisplayEntry(name: "(null)", uuid: "37D8832A-2D66-02CA-B9F7-8F30A301B230"),
+            DisplayEntry(name: "DELL S2722QC", uuid: "99ABE5C7-9967-4902-9D29-0527964027F3"),
+        ])
+    }
+
+    @Test func skipsNonDisplayLines() {
+        #expect(parseDisplayList("No external display found\n\n[x] junk (not-a-uuid)") == [])
+    }
+
+    @Test func matchesEitherDellByDefaultName() {
+        #expect(matchDisplay(parseDisplayList(list), names: Config().displayNames)?.name == "DELL S2722QC")
+        let other = parseDisplayList("[1] (null) (37D8832A-2D66-02CA-B9F7-8F30A301B230)\n[2] DELL U2723QE (EEE5CFDD-8922-4855-99E9-FA9E0BC9CB84)")
+        #expect(matchDisplay(other, names: ["dell"])?.uuid == "EEE5CFDD-8922-4855-99E9-FA9E0BC9CB84")
+    }
+
+    @Test func nameOrderSetsPriority() {
+        let both = parseDisplayList("[1] DELL A (37D8832A-2D66-02CA-B9F7-8F30A301B230)\n[2] DELL B (99ABE5C7-9967-4902-9D29-0527964027F3)")
+        #expect(matchDisplay(both, names: ["DELL B", "DELL A"])?.name == "DELL B")
+    }
+
+    @Test func noMatchWhenNotConnected() {
+        #expect(matchDisplay(parseDisplayList("[1] (null) (37D8832A-2D66-02CA-B9F7-8F30A301B230)"), names: ["DELL"]) == nil)
+    }
+
+    @Test func configReadsDisplayNamesAndIgnoresOldUUID() throws {
+        let c = try JSONDecoder().decode(Config.self, from: Data(#"{"displayUUID":"X","displayNames":["DELL S2722QC","DELL U2723QE"]}"#.utf8))
+        #expect(c.displayNames == ["DELL S2722QC", "DELL U2723QE"])
+        let empty = try JSONDecoder().decode(Config.self, from: Data(#"{"displayNames":[]}"#.utf8))
+        #expect(empty.displayNames == ["DELL"])
+    }
+}

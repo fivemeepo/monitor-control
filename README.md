@@ -24,7 +24,7 @@ The install script does four things:
 - installs the LaunchAgent `com.fivemeepo.brightness-sync` so the daemon starts at login and restarts if it crashes
 - logs every brightness write to `~/Library/Logs/brightness-sync.log`
 
-**Per machine:** set `displayUUID` in the config to your monitor's UUID, which you get from `m1ddc display list`. Then restart the daemon:
+**Which monitor:** `displayNames` in the config lists the external monitors to drive, matched by name against `m1ddc display list` (case-insensitive, part of the name is enough). The default `["DELL"]` matches any Dell, so either of two Dell monitors works, whichever is connected. If several match, the first name in the list wins. The daemon looks the monitor up again after wake, after any display change and after a failed write, so swapping monitors needs no restart. Names are used instead of UUIDs because macOS changes display UUIDs now and then. After editing the config, restart the daemon:
 
 ```bash
 launchctl kickstart -k gui/$(id -u)/com.fivemeepo.brightness-sync
@@ -37,9 +37,10 @@ brightness-sync status      # current state, built-in brightness, target value, 
 brightness-sync pause       # stop following until 06:00 tomorrow
 brightness-sync pause 2     # stop following for 2 hours
 brightness-sync resume      # start following again
+brightness-sync set 60      # set the external monitor once
 ```
 
-The daytime and night presets in the skill call `pause` before setting a fixed value, so the daemon doesn't immediately override them.
+The daytime and night presets in the skill run `brightness-sync pause && brightness-sync set N`, so the daemon doesn't immediately override them.
 
 ## Calibrate
 

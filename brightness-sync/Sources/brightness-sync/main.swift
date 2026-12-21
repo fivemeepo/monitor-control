@@ -8,6 +8,7 @@ usage: brightness-sync <command>
   run              follow the built-in display (what the LaunchAgent runs)
   pause [hours]    stop following; default until 06:00 tomorrow
   resume           follow again
+  set <0-100>      set the external display once (pair with pause for a fixed preset)
   status           show state
 """
 
@@ -50,9 +51,25 @@ case "status":
     } else {
         print("built-in: unavailable (lid closed?)")
     }
-    let ext = DDC(path: config.m1ddcPath, uuid: config.displayUUID).get()
-    print("external: \(ext.map(String.init) ?? "unreadable")")
+    if let ddc = DDC.find(path: config.m1ddcPath, names: config.displayNames) {
+        print("external: \(ddc.display.name) (\(ddc.display.uuid)) = \(ddc.get().map(String.init) ?? "unreadable")")
+    } else {
+        print("external: none of \(config.displayNames) connected")
+    }
     print("config:   \(Config.defaultURL.path)")
+
+case "set":
+    guard args.count == 2, let value = Int(args[1]), (0...100).contains(value) else {
+        FileHandle.standardError.write(Data("usage: brightness-sync set <0-100>\n".utf8)); exit(2)
+    }
+    let config = Config.load()
+    guard let ddc = DDC.find(path: config.m1ddcPath, names: config.displayNames) else {
+        FileHandle.standardError.write(Data("no external display matching \(config.displayNames) connected (see: m1ddc display list)\n".utf8)); exit(1)
+    }
+    guard ddc.set(value, attempts: 3) else {
+        FileHandle.standardError.write(Data("could not set \(ddc.display.name)\n".utf8)); exit(1)
+    }
+    print("\(ddc.display.name) set to \(value)")
 
 default:
     print(usage)
